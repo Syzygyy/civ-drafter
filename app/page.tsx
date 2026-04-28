@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BBG_LEADERS, Leader, CIVILIZATIONS } from "./lib/leaders";
+import { BBG_LEADERS, Leader } from "./lib/leaders";
 
 interface Player {
   id: number;
@@ -12,20 +12,27 @@ interface Player {
 export default function Home() {
   const [playerCount, setPlayerCount] = useState(2);
   const [leadersPerPlayer, setLeadersPerPlayer] = useState(1);
-  const [bannedCivs, setBannedCivs] = useState<string[]>([]);
+  const [leadersPerPlayerInput, setLeadersPerPlayerInput] = useState("1");
+  const [bannedLeaderIds, setBannedLeaderIds] = useState<string[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
   const [assignedLeaders, setAssignedLeaders] = useState<Leader[]>([]);
   const [draftHistory, setDraftHistory] = useState<string[]>([]);
   const [phase, setPhase] = useState<"setup" | "complete">("setup");
 
   const generateDraft = () => {
-    // Filter out banned civilizations
+    // Validate and clamp leadersPerPlayerInput
+    const numValue = Math.max(1, Math.min(10, parseInt(leadersPerPlayerInput) || 1));
+    if (numValue !== leadersPerPlayer) {
+      setLeadersPerPlayer(numValue);
+    }
+    
+    // Filter out banned leaders
     const availableLeaders = BBG_LEADERS.filter(
-      (leader) => !bannedCivs.includes(leader.civilization)
+      (leader) => !bannedLeaderIds.includes(leader.id)
     );
 
     // Check if we have enough leaders
-    const neededLeaders = playerCount * leadersPerPlayer;
+    const neededLeaders = playerCount * numValue;
     if (availableLeaders.length < neededLeaders) {
       alert(`Not enough leaders available! Need ${neededLeaders}, but only ${availableLeaders.length} are available after bans.`);
       return;
@@ -39,11 +46,12 @@ export default function Home() {
     const newPlayers: Player[] = Array.from({ length: playerCount }, (_, i) => ({
       id: i + 1,
       name: `Player ${i + 1}`,
-      assignedLeaders: selectedLeaders.slice(i * leadersPerPlayer, (i + 1) * leadersPerPlayer),
+      assignedLeaders: selectedLeaders.slice(i * numValue, (i + 1) * numValue),
     }));
 
     setPlayers(newPlayers);
     setAssignedLeaders(selectedLeaders);
+    setLeadersPerPlayer(numValue);
 
     // Generate history
     const history = newPlayers.flatMap((player) =>
@@ -59,13 +67,15 @@ export default function Home() {
     setPlayers([]);
     setAssignedLeaders([]);
     setDraftHistory([]);
-    setBannedCivs([]);
+    setBannedLeaderIds([]);
+    setLeadersPerPlayer(1);
+    setLeadersPerPlayerInput("1");
     setPhase("setup");
   };
 
-  const toggleCivBan = (civ: string) => {
-    setBannedCivs((prev) =>
-      prev.includes(civ) ? prev.filter((c) => c !== civ) : [...prev, civ]
+  const toggleLeaderBan = (leaderId: string) => {
+    setBannedLeaderIds((prev) =>
+      prev.includes(leaderId) ? prev.filter((id) => id !== leaderId) : [...prev, leaderId]
     );
   };
 
@@ -110,36 +120,69 @@ export default function Home() {
                       <label className="block text-sm text-zinc-400 mb-2">
                         Leaders per Player
                       </label>
-                      <input
-                        type="number"
-                        min="1"
-                        max="10"
-                        value={leadersPerPlayer}
-                        onChange={(e) => setLeadersPerPlayer(Math.max(1, parseInt(e.target.value) || 1))}
-                        className="w-full bg-zinc-800 border border-zinc-700 rounded px-4 py-2 text-white"
-                      />
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newVal = Math.max(1, leadersPerPlayer - 1);
+                            setLeadersPerPlayer(newVal);
+                            setLeadersPerPlayerInput(String(newVal));
+                          }}
+                          className="bg-zinc-700 hover:bg-zinc-600 text-white px-3 py-2 rounded border border-zinc-600"
+                        >
+                          -
+                        </button>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          value={leadersPerPlayerInput}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setLeadersPerPlayerInput(val);
+                          }}
+                          onBlur={(e) => {
+                            const num = Math.max(1, Math.min(10, parseInt(e.target.value) || 1));
+                            setLeadersPerPlayer(num);
+                            setLeadersPerPlayerInput(String(num));
+                          }}
+                          className="flex-1 bg-zinc-800 border border-zinc-700 rounded px-4 py-2 text-white text-center text-lg font-medium"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newVal = Math.min(10, leadersPerPlayer + 1);
+                            setLeadersPerPlayer(newVal);
+                            setLeadersPerPlayerInput(String(newVal));
+                          }}
+                          className="bg-zinc-700 hover:bg-zinc-600 text-white px-3 py-2 rounded border border-zinc-600"
+                        >
+                          +
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Civilization Bans */}
+                {/* Leader Bans */}
                 <div>
                   <h3 className="text-lg font-medium text-amber-300 mb-3">
-                    Banned Civilizations ({bannedCivs.length})
+                    Banned Leaders ({bannedLeaderIds.length})
                   </h3>
                   <div className="max-h-64 overflow-y-auto bg-zinc-800 rounded p-3">
-                    <div className="grid grid-cols-2 gap-2">
-                      {CIVILIZATIONS.map((civ) => (
+                    <div className="grid grid-cols-1 gap-1">
+                      {BBG_LEADERS.map((leader) => (
                         <button
-                          key={civ}
-                          onClick={() => toggleCivBan(civ)}
-                          className={`px-3 py-1 rounded text-sm transition ${
-                            bannedCivs.includes(civ)
+                          key={leader.id}
+                          onClick={() => toggleLeaderBan(leader.id)}
+                          className={`px-3 py-2 rounded text-left text-sm transition ${
+                            bannedLeaderIds.includes(leader.id)
                               ? "bg-red-900/50 text-red-300 hover:bg-red-900/70"
                               : "bg-zinc-700 text-zinc-300 hover:bg-zinc-600"
                           }`}
                         >
-                          {civ}
+                          <div className="font-medium">{leader.name}</div>
+                          <div className="text-xs text-zinc-400">{leader.civilization}{leader.dynasty ? ` • ${leader.dynasty}` : ""}</div>
                         </button>
                       ))}
                     </div>
