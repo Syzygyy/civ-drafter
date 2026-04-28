@@ -14,6 +14,7 @@ export default function Home() {
   const [leadersPerPlayer, setLeadersPerPlayer] = useState(1);
   const [leadersPerPlayerInput, setLeadersPerPlayerInput] = useState("1");
   const [bannedLeaderIds, setBannedLeaderIds] = useState<string[]>([]);
+  const [leaderSearchQuery, setLeaderSearchQuery] = useState("");
   const [players, setPlayers] = useState<Player[]>([]);
   const [assignedLeaders, setAssignedLeaders] = useState<Leader[]>([]);
   const [draftHistory, setDraftHistory] = useState<string[]>([]);
@@ -68,6 +69,7 @@ export default function Home() {
     setAssignedLeaders([]);
     setDraftHistory([]);
     setBannedLeaderIds([]);
+    setLeaderSearchQuery("");
     setLeadersPerPlayer(1);
     setLeadersPerPlayerInput("1");
     setPhase("setup");
@@ -169,9 +171,25 @@ export default function Home() {
                   <h3 className="text-lg font-medium text-amber-300 mb-3">
                     Banned Leaders ({bannedLeaderIds.length})
                   </h3>
+                  <div className="mb-3">
+                    <input
+                      type="text"
+                      placeholder="Search leaders to ban..."
+                      value={leaderSearchQuery}
+                      onChange={(e) => setLeaderSearchQuery(e.target.value)}
+                      className="w-full bg-zinc-800 border border-zinc-700 rounded px-3 py-2 text-white placeholder-zinc-500"
+                    />
+                  </div>
                   <div className="max-h-64 overflow-y-auto bg-zinc-800 rounded p-3">
                     <div className="grid grid-cols-1 gap-1">
-                      {BBG_LEADERS.map((leader) => (
+                      {BBG_LEADERS.filter((leader) => {
+                        const query = leaderSearchQuery.toLowerCase();
+                        return (
+                          leader.name.toLowerCase().includes(query) ||
+                          leader.civilization.toLowerCase().includes(query) ||
+                          (leader.dynasty && leader.dynasty.toLowerCase().includes(query))
+                        );
+                      }).map((leader) => (
                         <button
                           key={leader.id}
                           onClick={() => toggleLeaderBan(leader.id)}
